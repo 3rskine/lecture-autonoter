@@ -15,50 +15,49 @@ There is never enough time to organize notes after class, and recorded audio sit
 
 ## System Architecture
 
-![Lecture Autonoter architecture from recording and chunked Whisper transcription to Gemini notes, Obsidian and Gmail](docs/images/system-architecture.png)
-
-Diagram icons by [Lucide](https://lucide.dev/icons) ([license](docs/LUCIDE-LICENSE.txt)).
-
-```
-recorder.py (Windows)
-    ↓  MKV recording → remux to m4a
-audio_input/
-    ↓  Syncthing sync (phone or laptop)
-n8n Schedule Trigger (polls every minute)
-    ↓  find detects new audio file
-.processing flag (prevents duplicate processing)
-    ↓
-FFmpeg segmentation (10-minute WAV chunks)
-    ↓
-Loop → Whisper ASR (local GPU) → hallucination filter → accumulate results
-    ↓
-Gemini 2.5 Flash (generate notes + quiz questions)
-    ↓
-Write to Obsidian + send via Gmail
-    ↓
-Clear .processing flag
-```
-
 ```mermaid
-flowchart TD
-    A[recorder.py\nWindows Host] -->|MKV recording, remux to m4a| B[audio_input/]
-    B -->|Syncthing sync| B
-    C[n8n Schedule Trigger\nevery minute] --> B
-    B --> D[.processing flag check\n180 min auto-timeout]
-    D -->|BUSY| Z[Stop]
-    D -->|Idle| E[FFmpeg segmentation\n600s WAV segments]
-    E --> F[Initialize wfStatic]
-    F --> G[Loop splitInBatches]
-    G -->|Each chunk| H[Whisper ASR]
-    H -->|On Error: Continue| I[Hallucination filter + accumulate]
-    I --> G
-    G -->|Done| J[Combine full transcript]
-    J --> K[Gemini 2.5 Flash]
-    K --> L[Write to Obsidian]
-    K --> M[Send via Gmail]
-    L --> N[Clear .processing flag]
-    M --> N
+---
+config:
+  theme: neutral
+  flowchart:
+    curve: linear
+    htmlLabels: false
+    nodeSpacing: 24
+    rankSpacing: 40
+---
+flowchart TB
+  subgraph INPUT["Recording and input"]
+    direction LR
+    RECORD@{ img: "https://cdn-icons-png.flaticon.com/128/12415/12415778.png", label: "Windows recorder", pos: "b", h: 32, w: 32, constraint: "on" }
+    FILES@{ img: "https://cdn-icons-png.flaticon.com/128/12270/12270986.png", label: "Audio inbox", pos: "b", h: 32, w: 32, constraint: "on" }
+    RECORD -->|Remux MKV to M4A| FILES
+  end
+  subgraph LOCAL["Local processing · Docker / WSL2"]
+    direction LR
+    N8N@{ img: "https://cdn-icons-png.flaticon.com/128/8378/8378471.png", label: "n8n schedule and lock", pos: "b", h: 32, w: 32, constraint: "on" }
+    FFMPEG@{ img: "https://cdn-icons-png.flaticon.com/128/3470/3470001.png", label: "FFmpeg WAV chunks", pos: "b", h: 32, w: 32, constraint: "on" }
+    WHISPER@{ img: "https://cdn-icons-png.flaticon.com/128/16706/16706306.png", label: "Whisper · local GPU", pos: "b", h: 32, w: 32, constraint: "on" }
+    TRANSCRIPT["Merge transcript"]
+    N8N -->|If unlocked| FFMPEG -->|Transcribe chunks| WHISPER -->|Clean and accumulate| TRANSCRIPT
+  end
+  subgraph DELIVERY["Generation and delivery"]
+    direction LR
+    RAW@{ img: "https://cdn-icons-png.flaticon.com/128/10611/10611308.png", label: "Gmail · transcript", pos: "b", h: 32, w: 32, constraint: "on" }
+    GEMINI@{ img: "https://cdn-icons-png.flaticon.com/128/16706/16706306.png", label: "Gemini · notes", pos: "b", h: 32, w: 32, constraint: "on" }
+    VAULT@{ img: "https://cdn-icons-png.flaticon.com/128/10419/10419620.png", label: "Obsidian vault", pos: "b", h: 32, w: 32, constraint: "on" }
+    EMAIL@{ img: "https://cdn-icons-png.flaticon.com/128/10611/10611308.png", label: "Gmail · notes", pos: "b", h: 32, w: 32, constraint: "on" }
+    RAW --> GEMINI -->|Notes or minutes| VAULT -->|Convert to HTML| EMAIL
+  end
+  INPUT -->|Local write or Syncthing| LOCAL
+  LOCAL -->|Transcript| DELIVERY
+  style INPUT fill:#eef5ff,stroke:#a7bfe4,color:#243b57
+  style LOCAL fill:#ecf6ef,stroke:#9bbba8,color:#243b57
+  style DELIVERY fill:#fff4e8,stroke:#d8bda0,color:#243b57
 ```
+
+Flaticon 圖示作者 · [Eycon Mart](https://www.flaticon.com/free-icon/microphone_12415778) · [pictranoosa](https://www.flaticon.com/free-icon/file-and-folder_12270986) · [lapiyee](https://www.flaticon.com/free-icon/clock-time_8378471) · [Good Ware](https://www.flaticon.com/free-icon/audio-waves_3470001) · [Sympnoiaicon](https://www.flaticon.com/free-icon/artificial-intelligence-chip_16706306) · [Muhammad Atif](https://www.flaticon.com/free-icon/email-envelope_10611308) · [See Icons](https://www.flaticon.com/free-icon/notebook_10419620)
+
+Workflow cleanup removes temporary chunks and the processing lock after delivery. The lock expires after 180 minutes.
 
 ## Technology Stack
 
@@ -301,50 +300,49 @@ Apache-2.0 license — see [LICENSE](LICENSE) for details.
 
 ## 系統架構
 
-![Lecture Autonoter 系統架構，包含錄音、分段轉錄、筆記生成與寄送](docs/images/system-architecture.png)
-
-圖示使用 [Lucide](https://lucide.dev/icons)（[授權](docs/LUCIDE-LICENSE.txt)）。
-
-```
-recorder.py (Windows)
-    ↓  MKV 錄製 → 轉封裝 m4a
-audio_input/
-    ↓  Syncthing 同步（手機 / 筆電皆可）
-n8n Schedule Trigger（每分鐘輪詢）
-    ↓  find 偵測新音檔
-.processing 旗標（防止重複處理）
-    ↓
-FFmpeg 切片（10 分鐘 WAV segments）
-    ↓
-Loop → Whisper ASR（本地 GPU）→ 幻覺過濾 → 結果累積
-    ↓
-Gemini 2.5 Flash（生成筆記 + 測驗題）
-    ↓
-Obsidian 寫入 + Gmail 寄送
-    ↓
-清除 .processing 旗標
-```
-
 ```mermaid
-flowchart TD
-    A[recorder.py\nWindows Host] -->|MKV 錄製後轉 m4a| B[audio_input/]
-    B -->|Syncthing 同步| B
-    C[n8n Schedule Trigger\n每分鐘輪詢] --> B
-    B --> D[.processing 旗標檢查\n180min 自動超時]
-    D -->|BUSY| Z[停止]
-    D -->|空閒| E[FFmpeg 切片\n600s WAV segments]
-    E --> F[初始化 wfStatic]
-    F --> G[Loop splitInBatches]
-    G -->|每個切片| H[Whisper ASR]
-    H -->|On Error: Continue| I[幻覺過濾 + 結果累積]
-    I --> G
-    G -->|Done| J[組合完整逐字稿]
-    J --> K[Gemini 2.5 Flash]
-    K --> L[寫入 Obsidian]
-    K --> M[Gmail 寄送]
-    L --> N[清除 .processing 旗標]
-    M --> N
+---
+config:
+  theme: neutral
+  flowchart:
+    curve: linear
+    htmlLabels: false
+    nodeSpacing: 24
+    rankSpacing: 40
+---
+flowchart TB
+  subgraph INPUT["錄音與輸入"]
+    direction LR
+    RECORD@{ img: "https://cdn-icons-png.flaticon.com/128/12415/12415778.png", label: "Windows 錄音", pos: "b", h: 32, w: 32, constraint: "on" }
+    FILES@{ img: "https://cdn-icons-png.flaticon.com/128/12270/12270986.png", label: "音檔資料夾", pos: "b", h: 32, w: 32, constraint: "on" }
+    RECORD -->|MKV 轉封裝為 M4A| FILES
+  end
+  subgraph LOCAL["本機處理 · Docker / WSL2"]
+    direction LR
+    N8N@{ img: "https://cdn-icons-png.flaticon.com/128/8378/8378471.png", label: "n8n 排程與處理鎖", pos: "b", h: 32, w: 32, constraint: "on" }
+    FFMPEG@{ img: "https://cdn-icons-png.flaticon.com/128/3470/3470001.png", label: "FFmpeg 切成 WAV", pos: "b", h: 32, w: 32, constraint: "on" }
+    WHISPER@{ img: "https://cdn-icons-png.flaticon.com/128/16706/16706306.png", label: "Whisper · 本機 GPU", pos: "b", h: 32, w: 32, constraint: "on" }
+    TRANSCRIPT["合併逐字稿"]
+    N8N -->|未被鎖定| FFMPEG -->|逐段辨識| WHISPER -->|清理並累積| TRANSCRIPT
+  end
+  subgraph DELIVERY["生成與交付"]
+    direction LR
+    RAW@{ img: "https://cdn-icons-png.flaticon.com/128/10611/10611308.png", label: "Gmail · 寄逐字稿", pos: "b", h: 32, w: 32, constraint: "on" }
+    GEMINI@{ img: "https://cdn-icons-png.flaticon.com/128/16706/16706306.png", label: "Gemini · 生成筆記", pos: "b", h: 32, w: 32, constraint: "on" }
+    VAULT@{ img: "https://cdn-icons-png.flaticon.com/128/10419/10419620.png", label: "Obsidian Vault", pos: "b", h: 32, w: 32, constraint: "on" }
+    EMAIL@{ img: "https://cdn-icons-png.flaticon.com/128/10611/10611308.png", label: "Gmail · 寄整理稿", pos: "b", h: 32, w: 32, constraint: "on" }
+    RAW --> GEMINI -->|筆記／會議紀錄| VAULT -->|轉成 HTML| EMAIL
+  end
+  INPUT -->|本機寫入或 Syncthing 同步| LOCAL
+  LOCAL -->|逐字稿| DELIVERY
+  style INPUT fill:#eef5ff,stroke:#a7bfe4,color:#243b57
+  style LOCAL fill:#ecf6ef,stroke:#9bbba8,color:#243b57
+  style DELIVERY fill:#fff4e8,stroke:#d8bda0,color:#243b57
 ```
+
+Flaticon 圖示作者 · [Eycon Mart](https://www.flaticon.com/free-icon/microphone_12415778) · [pictranoosa](https://www.flaticon.com/free-icon/file-and-folder_12270986) · [lapiyee](https://www.flaticon.com/free-icon/clock-time_8378471) · [Good Ware](https://www.flaticon.com/free-icon/audio-waves_3470001) · [Sympnoiaicon](https://www.flaticon.com/free-icon/artificial-intelligence-chip_16706306) · [Muhammad Atif](https://www.flaticon.com/free-icon/email-envelope_10611308) · [See Icons](https://www.flaticon.com/free-icon/notebook_10419620)
+
+寄送整理稿後，流程會清除暫存切片與處理旗標。旗標逾時為 180 分鐘。
 
 ## 技術棧
 
