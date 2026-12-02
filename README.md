@@ -15,6 +15,10 @@ There is never enough time to organize notes after class, and recorded audio sit
 
 ## System Architecture
 
+![Lecture Autonoter architecture from recording and chunked Whisper transcription to Gemini notes, Obsidian and Gmail](docs/images/system-architecture.png)
+
+Diagram icons by [Lucide](https://lucide.dev/icons) ([license](docs/LUCIDE-LICENSE.txt)).
+
 ```
 recorder.py (Windows)
     ↓  MKV recording → remux to m4a
@@ -296,6 +300,10 @@ Apache-2.0 license — see [LICENSE](LICENSE) for details.
 上完課沒時間整理筆記，但又不想讓錄音只是躺在手機裡。這個系統做的事情很簡單：錄音完成後自動轉文字、自動生成筆記和測驗題、自動存進 Obsidian、自動寄到 Gmail。全程不需要手動介入。
 
 ## 系統架構
+
+![Lecture Autonoter 系統架構，包含錄音、分段轉錄、筆記生成與寄送](docs/images/system-architecture.png)
+
+圖示使用 [Lucide](https://lucide.dev/icons)（[授權](docs/LUCIDE-LICENSE.txt)）。
 
 ```
 recorder.py (Windows)
