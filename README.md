@@ -295,7 +295,7 @@ The laptop's hardware privacy shortcut (Fn + Mic key) was likely triggered, cutt
 
 ## Contributing
 
-Questions, bug reports and pull requests are welcome. Please [open an issue](https://github.com/3rskine/lecture-autonoter/issues) first to discuss larger changes.
+This is a personal student project. If you find a bug or have a suggestion, feel free to [open an issue](https://github.com/3rskine/lecture-autonoter/issues).
 
 ## License
 
